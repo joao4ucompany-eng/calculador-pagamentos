@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Calculador de Pagamento</title>
+
+<style>
+body{
+  margin:0;
+  background:#020617;
+  color:#fff;
+  font-family:Arial;
+  text-align:center;
+}
+
+h1{margin:20px;}
+
+.container{
+  display:flex;
+  justify-content:center;
+  gap:20px;
+  margin-top:20px;
+  flex-wrap:wrap;
+}
+
+.card{
+  background:#0f172a;
+  padding:20px;
+  border-radius:12px;
+  width:220px;
+}
+
+.big{
+  font-size:20px;
+  font-weight:bold;
+  margin-top:10px;
+}
+
+input{
+  padding:10px;
+  margin:10px;
+  width:200px;
+  text-align:center;
+  border-radius:8px;
+  border:none;
+}
+
+.barra{
+  width:80%;
+  height:25px;
+  background:#1e293b;
+  margin:20px auto;
+  border-radius:20px;
+  overflow:hidden;
+}
+
+.progresso{
+  height:100%;
+  width:0%;
+  background:#22c55e;
+  transition:0.5s;
+}
+
+#bonus, #frase{
+  font-size:20px;
+  margin-top:15px;
+}
+
+#frase{ color:#facc15; }
+
+.botoes{
+  margin-top:10px;
+}
+
+button{
+  padding:10px 15px;
+  margin:5px;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+  background:#1e293b;
+  color:#fff;
+}
+
+.ativo{
+  background:#22c55e;
+  color:#000;
+}
+
+.info{
+  margin-top:10px;
+  color:#94a3b8;
+}
+</style>
+</head>
+
+<body>
+
+<h1>💰 CALCULADOR DE PAGAMENTO</h1>
+
+<div>
+<input type="number" id="agendados" placeholder="Total vendido (R$)">
+<input type="number" id="pagos" placeholder="Já recebido (R$)">
+<br>
+<input type="number" id="extra" placeholder="💵 Valor extra (opcional)">
+</div>
+
+<div class="info" id="taxaInfo">Comissão atual: 2%</div>
+
+<!-- COMISSÃO -->
+<div class="botoes">
+<button onclick="setTaxa(0.02,this)" class="ativo">2%</button>
+<button onclick="setTaxa(0.0175,this)">1,75%</button>
+<button onclick="setTaxa(0.015,this)">1,5%</button>
+</div>
+
+<!-- BONUS -->
+<div class="botoes">
+<button onclick="setMultiplicador(1,this)" class="ativo">Bônus 100%</button>
+<button onclick="setMultiplicador(0.75,this)">75%</button>
+<button onclick="setMultiplicador(0.5,this)">50%</button>
+<button onclick="setMultiplicador(0,this)">0%</button>
+</div>
+
+<div class="barra">
+  <div id="barra" class="progresso"></div>
+</div>
+
+<div class="container">
+<div class="card">Total<div id="total" class="big">0</div></div>
+<div class="card">Comissão (Recebida)<div id="comissaoReal" class="big">0</div></div>
+<div class="card">Comissão (Prevista)<div id="comissaoProj" class="big">0</div></div>
+<div class="card">Salário Atual<div id="salarioReal" class="big">0</div></div>
+<div class="card">Salário Projetado<div id="salarioProj" class="big">0</div></div>
+</div>
+
+<div id="bonus">Bônus: R$ 0</div>
+<div id="frase"></div>
+
+<script>
+
+const metaPagos = 120000;
+const superMetaPagos = 152000;
+const superMetaBarra = 170000;
+const salarioFixo = 2000;
+
+let pagos = 0;
+let agendados = 0;
+let extra = 0;
+let taxa = 0.02;
+let multiplicadorBonus = 1;
+
+// FORMATAR
+function formatar(valor){
+  return valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+}
+
+// TAXA
+function setTaxa(valor, btn){
+  taxa = valor;
+
+  document.querySelectorAll(".botoes")[0]
+    .querySelectorAll("button")
+    .forEach(b=>b.classList.remove("ativo"));
+
+  btn.classList.add("ativo");
+
+  document.getElementById("taxaInfo").innerText =
+    "Comissão atual: " + (taxa * 100).toString().replace(".", ",") + "%";
+
+  calcular();
+}
+
+// BONUS
+function setMultiplicador(valor, btn){
+  multiplicadorBonus = valor;
+
+  document.querySelectorAll(".botoes")[1]
+    .querySelectorAll("button")
+    .forEach(b=>b.classList.remove("ativo"));
+
+  btn.classList.add("ativo");
+
+  calcular();
+}
+
+// INPUTS
+document.getElementById("pagos").oninput = e=>{
+  pagos = Number(e.target.value)||0;
+  calcular();
+};
+
+document.getElementById("agendados").oninput = e=>{
+  agendados = Number(e.target.value)||0;
+  calcular();
+};
+
+document.getElementById("extra").oninput = e=>{
+  extra = Number(e.target.value)||0;
+  calcular();
+};
+
+function calcular(){
+
+  if(pagos > agendados){
+    pagos = agendados;
+    document.getElementById("pagos").value = pagos;
+  }
+
+  let total = agendados;
+
+  // COMISSÃO
+  let comissaoReal = pagos * taxa;
+  let comissaoProj = total * taxa;
+
+  // BÔNUS
+  let bonusBase = 0;
+
+  if(pagos >= 200000) bonusBase = 3000;
+  else if(pagos >= 180000) bonusBase = 2500;
+  else if(pagos >= 160000) bonusBase = 2000;
+  else if(pagos >= 140000) bonusBase = 1500;
+  else if(pagos >= 120000) bonusBase = 1000;
+
+  let bonus = bonusBase * multiplicadorBonus;
+
+  // SALÁRIO (+ EXTRA)
+  let salarioReal = salarioFixo + comissaoReal + bonus + extra;
+  let salarioProj = salarioFixo + comissaoProj + bonus + extra;
+
+  // BARRA
+  let porcentagem = (pagos / superMetaBarra) * 100;
+  if(porcentagem > 100) porcentagem = 100;
+
+  let barra = document.getElementById("barra");
+  barra.style.width = porcentagem + "%";
+
+  if(pagos >= superMetaPagos){
+    barra.style.background = "#22c55e";
+  }else if(pagos >= metaPagos){
+    barra.style.background = "#facc15";
+  }else{
+    barra.style.background = "#ef4444";
+  }
+
+  // FRASE
+  let frase = "";
+
+  if(pagos < metaPagos){
+    frase = "Falta R$ " + (metaPagos - pagos).toLocaleString('pt-BR') + " pra bater a meta";
+  }
+  else if(pagos < superMetaPagos){
+    frase = "🔥 Meta batida! Falta R$ " + (superMetaPagos - pagos).toLocaleString('pt-BR') + " pra SUPER META";
+  }
+  else{
+    frase = "🚀 SUPER META BATIDA!";
+  }
+
+  // OUTPUT
+  document.getElementById("total").innerText = total.toLocaleString('pt-BR');
+  document.getElementById("comissaoReal").innerText = "R$ " + formatar(comissaoReal);
+  document.getElementById("comissaoProj").innerText = "R$ " + formatar(comissaoProj);
+  document.getElementById("salarioReal").innerText = "R$ " + formatar(salarioReal);
+  document.getElementById("salarioProj").innerText = "R$ " + formatar(salarioProj);
+  document.getElementById("bonus").innerText = "Bônus: R$ " + formatar(bonus);
+  document.getElementById("frase").innerText = frase;
+}
+
+calcular();
+
+</script>
+
+</body>
+</html>
